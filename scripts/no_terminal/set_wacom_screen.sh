@@ -2,15 +2,15 @@
 # Sets wacom tablet device to use a screen you select from dmenu
 
 if [ "$XDG_CURRENT_DESKTOP" = "Hyprland" ] ; then
-    DEVICENAME="$(hyprctl devices | awk '
+    DEVICEID="$(hyprctl devices | awk '
     /^.*Tablet at/ {id=$3}
     /^\t\t[^\t]/   {name=$1}
     /^\t\t\tsize:/ {size=$2; print id " " name " (" size ")"}' | ~/scripts/dmenu.sh -p "Select tablet:" | awk '{print $1}' | sed 's/://g' )"
-    echo $DEVICENAME
+    DEVICENAME=$(hyprctl -j devices | jq -r --arg id "$DEVICEID" '.tablets[] | select((.address | sub("^0x"; "")) == $id) | .name')
+    
     #See https://wiki.hypr.land/Configuring/Variables/#tablet
     MONITORNAME="$(hyprctl monitors all | grep "^Monitor " | sed 's/Monitor //g' | sed -E 's/ \(ID [0-9]+\)\://g' | ~/scripts/dmenu.sh -p "Select Screen")"
-    hyprctl -r -- keyword input:tablet[$DEVICENAME]:output "$MONITORNAME"
-    
+   
     ### This doesn't work???
     #TRANSFORM="$(echo "
     #0 -> normal (no transforms)
@@ -23,11 +23,11 @@ if [ "$XDG_CURRENT_DESKTOP" = "Hyprland" ] ; then
     #7 -> flipped + 270 degrees
     #" | grep -v "^$" | ~/scripts/dmenu.sh | awk '{print $1}' )"
     #echo $TRANSFORM
-    #hyprctl -r -- keyword input:tablet[$DEVICENAME]:transform $TRANSFORM
+    #hyprctl -r -- keyword input:tablet[$DEVICEID]:transform $TRANSFORM
     
     LEFTHAND="$(echo -e "false\ntrue" | ~/scripts/dmenu.sh -p "Left handed?")"
-    echo $LEFTHAND
-    hyprctl -r -- keyword input:tablet[$DEVICENAME]:left_handed $LEFTHAND
+    hyprctl -r -- eval "hl.device({ name = '$DEVICENAME', output = '$MONITORNAME', left_handed = $LEFTHAND })"
+    printf 'Device ID: <%s>\nDevice Name: <%s>\nMonitor: <%s>\nLeft-handed: <%s>\n' "$DEVICEID" "$DEVICENAME" "$MONITORNAME" "$LEFTHAND"
 
 else
 
