@@ -610,7 +610,17 @@ let g:mma_candy = 1
 set encoding=utf-8
 set fileencoding=utf-8
 
+" Automatically remove trailing whitespace when saving code files
+function! StripTrailingWhitespace()
+    let l:view = winsaveview()
+    keeppatterns %s/\s\+$//e
+    call winrestview(l:view)
+endfunction
 
+augroup strip_trailing_whitespace
+    autocmd!
+    autocmd BufWritePre *.py,*.cs,*.js,*.ts,*.svelte,*.html,*.css,*.sh,*.gd,*.r,*.R,*.cpp,*.c,*.h,*.java,*.json,*.yaml,*.yml,*.vim,*.vimrc call StripTrailingWhitespace()
+augroup END
 
 "LATEX MACROS
 autocmd FileType tex map <leader>w :w !detex \| wc -w<CR>
