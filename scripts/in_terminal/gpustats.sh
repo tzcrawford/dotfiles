@@ -1,19 +1,18 @@
 #!/bin/bash
-#Prints information about GPU usage
+# Prints the percent of VRAM in use, for waybar.
+# amdgpu exposes this in sysfs to every user. Do not use sudo here: waybar has no terminal to ask
+# for a password in, so each refresh counts as failed logins and pam_faillock locks the account.
 
-#VLOAD is the percent of cores being utilized (I think)
-#VRAMRAT is the percent of VRAM being utilized
-#VLOAD=$(sudo cat /sys/kernel/debug/dri/0/amdgpu_pm_info | grep "GPU Load:" | sed -e 's/GPU Load: //' | sed -e 's/ //')
-#USEDVRAM=$(sudo cat /sys/kernel/debug/dri/0/amdgpu_vram_mm | grep "total:" | sed -e 's/,//' | cut -d ' ' -f 4)
-#TOTALVRAM=$(sudo cat /sys/kernel/debug/dri/0/amdgpu_vram_mm | grep "total:" | sed -e 's/,//' | cut -d ' ' -f 2)
+best_total=0
+for total_file in /sys/class/drm/card*/device/mem_info_vram_total; do
+    [ -r "$total_file" ] || continue
+    total=$(<"$total_file")
+    # With more than one GPU, use the one with the most VRAM
+    if [ "$total" -gt "$best_total" ]; then
+        best_total=$total
+        used=$(<"${total_file%_total}_used")
+    fi
+done
 
-DIR1="$(sudo /bin/ls /sys/kernel/debug/dri/ | head -n 1)"
-USEDVRAM="$(sudo cat /sys/kernel/debug/dri/${DIR1}/amdgpu_vram_mm | grep -E "^ *usage:" | cut -d ' ' -f 4)"
-TOTALVRAM="$(sudo cat /sys/kernel/debug/dri/${DIR1}/amdgpu_vram_mm | grep -E "^ *size:"  | cut -d ' ' -f 4)"
-
-#echo $VLOAD
-#echo $USEDVRAM
-#echo $TOTALVRAM
-VRAMRAT=$(bc -l <<< "scale=1;100*$USEDVRAM/$TOTALVRAM" | sed 's/$/%/')
-echo $VRAMRAT
-#echo $VLOAD $VRAMRAT
+[ "$best_total" -gt 0 ] || exit 0
+awk -v u="$used" -v t="$best_total" 'BEGIN { printf "%.1f%%\n", 100 * u / t }'

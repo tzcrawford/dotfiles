@@ -209,6 +209,8 @@
         "on-click-right": "foot -a pw-top pw-top"
     },
     "custom/vram": {
+        // curie has no dedicated GPU
+        "exec-if": "[ \"$(uname -n)\" != curie ]",
         "exec": "$HOME/scripts/in_terminal/gpustats.sh",
         "format": "{icon} {text}",
         "format-icons": {
