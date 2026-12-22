@@ -1,456 +1,495 @@
 ### sway config file ###
 #
-# Please see https://github.com/swaywm/sway/wiki for a complete reference!
-# Note any sway settings can be changed temporarily by executing a terminal process `swaymsg _____`
+# Converted from hypr/hyprland.lua.
+# Reference: `man 5 sway`, `man 5 sway-output`, `man 5 sway-input`
+# Check this file for mistakes without starting sway: `sway -C -c ~/.config/sway/config`
+# Any setting can be tried out temporarily from a terminal with `swaymsg _____`
 
-##### Multimonitor setup #####
-# Display Aliases
-#set $monitor1 DisplayPort-0
-set $monitor1 DP-1
-set $monitor2 HDMI-A-1
-#set $monitor3 DisplayPort-2
-set $monitor3 DP-3
-#exec ~/scripts/no_terminal/xrandr_dirac.sh # in i3 we would set with arandr/xrandr
-#exec --no-startup-id sleep 5
-#output HDMI-A-0 {
-#    enable mode 1920x1080@60Hz
-#    position 640 0
-#}
-#output DP-1 {
-#    enable mode 2560x1440@164.8Hz
-#    position 0 1080
-#}
-#output DP-2 {
-#    enable mode 1920x1080@60Hz
-#    position 2560 0
-#}
-#output HDMI-A-0 pos 640 0 mode 1920x1080@60Hz
-#output DP-1 pos 0 1080 mode 2560x1440@164.8Hz
-#output DP-2 pos 2560 0 mode 1920x1080@60Hz
-output $monitor2 pos 640 0 mode 1920x1080@60Hz
-output $monitor1 pos 0 1080 mode 2560x1440@164.8Hz
-output $monitor3 pos 2560 0 mode 1920x1080@60Hz
+##### Required Arch Linux Packages #####
+# sway
+# swaybg # draws the wallpaper, replaces hyprpaper
+# swaylock
+# waybar
+# bemenu
+# j4-dmenu-desktop
+# grim slurp jq # screenshots, replaces hyprshot
+# wl-clipboard
+# xdg-desktop-portal-wlr # screen sharing, replaces xdg-desktop-portal-hyprland
+# xremap-wlroots-bin # swaps alt/super, see scripts/no_terminal/keyboard.sh
+# ttf-envy-code-r # font for the tab titles
+# brightnessctl playerctl # laptop and media keys
+# hyprpicker # optional, freezes the screen while selecting a screenshot region
+# wtype # optional, only for scripts/no_terminal/godot_run.sh and godot_stop.sh
 
-focus output DP-1
 
-##### Load in .Xresources config #####
-exec xrdb ~/.Xresources
-exec --no-startup-id sleep 3
+##### Per-machine if blocks #####
+# sway has no if statement, but this does the same job:
+#
+#     $on_dirac {
+#         output DP-1 scale 1
+#     }
+#
+# sway puts whatever is in front of the { at the start of every line in the block,
+# so it reads the above as `$on_dirac output DP-1 scale 1`.
+#   On dirac, $on_dirac is blank, so the line runs as normal.
+#   On other machines $on_dirac is `set $skipped`, so the line only gets stored in
+#   a variable that nothing uses.
+#
+# To add a machine, add a line for its hostname (`uname -n`) here and then write a
+# block for it. An unknown machine skips every block and gets sway's defaults.
+#
+# exec does not work inside these blocks. Use the shell for that instead:
+#     exec [ "$(uname -n)" = dirac ] && some-program
+set $on_dirac   set $skipped
+set $on_faraday set $skipped
+set $on_curie   set $skipped
 
-##### Change keyboard settings (swap alt/super as mod button) #####
-#exec if pacman -Q | grep -q "xmodmap"; then exec ~/scripts/no_terminal/keyboard.sh; fi;
-exec pacman -Q | grep -q "xmodmap" && exec ~/scripts/no_terminal/keyboard.sh
+# This is the actual if. It blanks out the variable of the machine we are on, by
+# including a one line file that is written on the spot. \\t is a tab, i.e. blank.
+include "$(f=$XDG_RUNTIME_DIR/sway-host.conf; printf 'set $on_%s %s' $(uname -n) '\\t' > $f; echo $f)"
+
+
+##### Monitors #####
+# List monitors, modes and names with `swaymsg -t get_outputs`
+#
+# Positions are in scaled pixels. Leave position out to place a monitor to the right.
+# VRR is off by default (adaptive_sync on|off).
+#
+# HDR: `hdr on` keeps it on all the time. Sway has to be started with the vulkan renderer:
+#     WLR_RENDERER=vulkan sway
+# Without that, or if the monitor does not report HDR support, sway logs an error and the
+# monitor stays in SDR. Sway can not switch it on only for fullscreen, like hyprland did.
+# See what works with `swaymsg -t get_outputs -r | jq '.[] | {name, hdr, features}'`
+# Switch it while running with `swaymsg output DP-1 hdr toggle`
+
+$on_dirac {
+    set $monitor1 DP-1
+    set $monitor2 DP-3
+    set $monitor3 DP-2
+
+    output $monitor1 {
+        mode 2560x1440@164.80Hz
+        position 0 1080
+        scale 1.066
+        transform normal
+        render_bit_depth 10
+        hdr on
+    }
+    output $monitor2 {
+        mode 1920x1080@119.98Hz
+        position 640 0
+        scale 1
+        transform normal
+    }
+    output $monitor3 {
+        mode 1920x1080@60.00Hz
+        position 2560 0
+        scale 1
+        transform normal
+    }
+
+    # Pin workspaces to specific monitors
+    workspace 1 output $monitor1
+    workspace 2 output $monitor1
+    workspace 3 output $monitor2
+    workspace 12 output $monitor2
+    workspace 8 output $monitor3
+    workspace 9 output $monitor3
+    workspace 10 output $monitor3
+    workspace 11 output $monitor3
+    workspace 20 output $monitor3
+    workspace 21 output $monitor3
+}
+
+$on_faraday {
+    set $monitor1 HDMI-A-1
+
+    output $monitor1 {
+        mode 3840x2160@60.0Hz
+        #mode 1920x1080@60.0Hz
+        position 0 0
+        scale 2.4
+        #scale 1
+        transform normal
+        render_bit_depth 10
+        hdr on
+    }
+}
+
+$on_curie {
+    set $monitor1 eDP-1
+    set $monitor2 HDMI-A-1
+
+    output $monitor1 {
+        mode 1920x1200@60.00Hz
+        position 0 0
+        scale 1
+        transform normal
+        render_bit_depth 10
+    }
+    output $monitor2 {
+        #mode 1366x768@60Hz
+        #mode 3840x2160@60Hz
+        mode 1920x1080@60Hz
+        #position 1920 0
+        scale 1
+    }
+
+    # Mouse sense only for this machine
+    input "1189:32774:BenQ_ZOWIE_BenQ_ZOWIE_Gaming_Mouse" pointer_accel -0.4
+}
+
 
 ##### Definitions #####
-# Control Aliases
-set $mod mod4
+# Super key. keyboard.sh swaps alt/super before sway sees them.
+set $mod Mod4
+set $alt Mod1
 
-# SystemD Aliases
-set $shutdown sudo shutdown -h now
-set $reboot sudo reboot
-set $netrefresh --no-startup-id sudo systemctl restart NetworkManager.service
-# Application Aliases
-#set $term urxvt
+set $scripts $HOME/scripts
+
 set $term alacritty
-set $music ~/scripts/no_terminal/musicplayer.sh
 set $explorer thunar
+set $mixer pavucontrol
+set $music $scripts/no_terminal/musicplayer.sh
 set $browser qutebrowser --backend webengine
+set $printer system-config-printer
+set $networking nm-connection-editor
+set $netrefresh sudo systemctl restart NetworkManager.service
+set $start_program $scripts/dmenu.sh --run -o
+set $start_program_desktop j4-dmenu-desktop --dmenu="$scripts/dmenu.sh -o"
 
-# Workspace Names
-set $ws0 "0"
-set $ws1 "1"
-set $ws2 "2"
-set $ws3 "3"
-set $ws4 "4"
-set $ws5 "5"
-set $ws6 "6"
-set $ws7 "7"
-set $ws8 "8"
-set $ws9 "9"
-set $ws10 "10"
-set $ws11 "11"
-set $ws12 "12"
-set $ws13 "13"
-set $ws14 "14"
-set $ws15 "15"
-set $ws16 "16"
-set $ws17 "17"
-set $ws18 "18"
-set $ws19 "19"
-set $ws20 "20"
-set $ws21 "21"
-set $ws22 "22"
-set $ws23 "23"
-set $ws24 "24"
-set $ws25 "25"
-set $ws26 "26"
-set $ws27 "27"
-set $ws28 "28"
-set $ws29 "29"
 
 ##### Color Theme #####
-
-#dark gray
-set $bg            #2c2c2e
+#dark gray, see-through
+set $bg #2c2c2e77
 #bright silver
-set $fg            #9f9f9f
+set $fg #9f9f9f
 #pure white
-set $lo            #ffffff
+set $lo #ffffff
 #cyan-white
-set $hi            #a2e0dc
+set $hi #a2e0dc
 #black
-set $tx            #040404
+set $tx #040404
 #medium gray
-set $ia            #8f8f8f
+set $ia #8f8f8f
 
-#                           border      background   text   indicator(i.e. where the next window will be tiled
-client.focused              $lo         $lo          $tx    $hi
-client.unfocused            $bg         $bg          $ia
-client.focused_inactive     $bg         $bg          $ia
-client.urgent               $hi         $hi          $tx
-
-##### i3-gaps Configuration #####
-for_window [class="^.*"] border pixel 3
-gaps inner 15
-gaps outer 15
+# The first three colors are for tab titles, the last one is the window border.
+# The indicator is the edge where the next window will open, like group_inset in hy3.
+#                         border  background  text  indicator  child_border
+client.focused            $lo     $lo         $tx   $hi        $lo
+client.focused_inactive   $lo     $lo         $tx   $bg        $bg
+client.focused_tab_title  $lo     $lo         $tx
+client.unfocused          $bg     $bg         $ia   $bg        $bg
+client.urgent             $hi     $hi         $tx   $hi        $hi
 
 
-##### Font #####
-#for window titles. Will also be used by the bar unless a different font
-# is used in the bar {} block below.
-#font pango:monospace 8
-# This font is widely installed, provides lots of unicode glyphs, right-to-left
-# text rendering and scalability on retina/hidpi displays (thanks to pango).
-font pango:DejaVu Sans Mono 8
+##### Look and feel #####
+# Rounded corners, blur, shadows and animations do not exist in sway.
+
+# Border without a title bar. Tabs always show their titles.
+default_border pixel 3
+default_floating_border pixel 3
+
+# Tab titles
+font pango:EnvyCodeR 8
+title_align center
+titlebar_border_thickness 3
+titlebar_padding 6 5
+
+# hyprland's gaps_in is per window, so 7 put 14 pixels between two windows.
+# sway also adds the inner gap at the screen edge: 14 + 4 = 18, same as gaps_out was.
+set $gaps_in 14
+set $gaps_out 4
+gaps inner $gaps_in
+gaps outer $gaps_out
+
+# Wallpaper. scripts/themes/set_wallpaper.sh changes it while running and remembers which
+# one is in use. Reading that back keeps the wallpaper when sway is reloaded, which pywal
+# does each time it changes the colors.
+output * bg "$(cat $HOME/.cache/wallpaper 2>/dev/null || echo $scripts/themes/black.jpg)" fill #000000
 
 
-
-##### Status Bar #####
-# Start i3bar to display a workspace bar (plus the system information i3status finds out, if available)
-#bar {
-#        status_command i3status
-#}
-
-#bar {
-#    status_command i3blocks -c ~/.config/i3/i3blocks.conf
-#    position top
-#    mode dock
-#    modifier None
-#    colors {
-#        background $bg
-#        statusline $fg
-#        separator $lo
-#                            border          background          text
-#        focused_workspace   $lo             $bg                 $lo
-#        active_workspace    $tx             $bg                 $tx
-#        inactive_workspace  $ia             $bg                 $ia
-#        urgent_workspace    $hi             $bg                 $hi
-#    }
-#}
-
-# Polybar
-#exec ~/.config/polybar/polybarstart.sh
-#exec_always ~/.config/polybar/polybarstart.sh
-
-# Compton for Transparency
-#exec picom
-#exec_always picom
-
-# Pulse Audio Applet
-#exec --no-startup-id ~/.config/i3/i3_pa-applet
-
-# Network Manager applet
-#exec_always --no-startup-id nm-applet
-
-# Wallpaper
-#exec ~/scripts/themes/i3_theme_slideshow.sh
-#bindsym $mod+F5 exec ~/scripts/themes/themepick.sh
-
-###### Controls #####
-
-# Use Mouse+$mod to drag floating windows to their wanted position
-floating_modifier $mod
-
-# Start a terminal
-bindsym $mod+Return exec $term
-
-# Kill focused window
-#bindsym $mod+Shift+q kill
-bindsym $mod+F4 kill
-
-# Program Launcher
-
-# bindsym $mod+F1 exec dmenu_run
-# There also is the (new) i3-dmenu-desktop which only displays applications shipping a .desktop file. It is a wrapper around dmenu, so you need that installed.
-bindsym $mod+F1 exec i3-dmenu-desktop --dmenu="~/scripts/dmenu.sh -o"
-bindsym $mod+F8 exec dmenu_run -i -l 15 -fn Monospace-18 -nb '#2c2c2e' -nf '#ff944d' -sb '#040404' -sf '#ff6600'
-
-# Script Launcher
-bindsym $mod+F2 exec ~/scripts/no_terminal/scriptstart_noterminal.sh
-bindsym $mod+F3 exec ~/scripts/no_terminal/scriptstart_interminal.sh
-
-# Unicode Selection Launcher
-bindsym $mod+F6 exec ~/scripts/no_terminal/unicode_characters.sh
-
-# Password Selection Launcher
-bindsym $mod+F7 exec ~/scripts/no_terminal/passmenu.sh
-
-# Dictionary
-bindsym $mod+F9 exec ~/scripts/no_terminal/dictionary-english.sh
-
-# Change focus
-bindsym $mod+h focus left
-bindsym $mod+j focus down
-bindsym $mod+k focus up
-bindsym $mod+l focus right
-# Alternatively, you can use the cursor keys:
-bindsym $mod+Left focus left
-bindsym $mod+Down focus down
-bindsym $mod+Up focus up
-bindsym $mod+Right focus right
-
-# Move focused window
-bindsym $mod+Shift+h move left
-bindsym $mod+Shift+j move down
-bindsym $mod+Shift+k move up
-bindsym $mod+Shift+l move right
-# Alternatively, you can use the cursor keys:
-bindsym $mod+Shift+Left move left
-bindsym $mod+Shift+Down move down
-bindsym $mod+Shift+Up move up
-bindsym $mod+Shift+Right move right
-
-# Split in horizontal orientation
-bindsym $mod+n split h
-# Split in vertical orientation
-bindsym $mod+m split v
-# Enter fullscreen mode for the focused container
-bindsym $mod+f fullscreen toggle
-
-# Change container layout (stacked, tabbed, toggle split)
-bindsym $mod+y layout stacking
-bindsym $mod+t layout tabbed
-bindsym $mod+u layout toggle split
-
-# Toggle tiling / floating
-bindsym $mod+Shift+space floating toggle
-
-# Change focus between tiling / floating windows
-bindsym $mod+space focus mode_toggle
-
-# Focus the parent container
-bindsym $mod+o focus parent
-# Focus the child container
-bindsym $mod+i focus child
-
-#### Pin workspaces to specific monitors
-workspace $ws0 output $monitor3
-workspace $ws1 output $monitor1
-workspace $ws2 output $monitor1
-#workspace $ws8 output $monitor2
-workspace $ws9 output $monitor2
-workspace $ws10 output $monitor2
-workspace $ws11 output $monitor3
-workspace $ws12 output $monitor2
-#workspace $ws18 output $monitor2
-#workspace $ws19 output $monitor2
-#workspace $ws20 output $monitor2
-#workspace $ws28 output $monitor2
-#workspace $ws29 output $monitor2
-
-
-# Switch to workspace
-bindsym $mod+0 workspace $ws0
-bindsym $mod+1 workspace $ws1
-bindsym $mod+2 workspace $ws2
-bindsym $mod+3 workspace $ws3
-bindsym $mod+4 workspace $ws4
-bindsym $mod+5 workspace $ws5
-bindsym $mod+6 workspace $ws6
-bindsym $mod+7 workspace $ws7
-bindsym $mod+8 workspace $ws8
-bindsym $mod+9 workspace $ws9
-
-# Move focused container to workspace
-bindsym $mod+Shift+0 move container to workspace $ws0
-bindsym $mod+Shift+1 move container to workspace $ws1
-bindsym $mod+Shift+2 move container to workspace $ws2
-bindsym $mod+Shift+3 move container to workspace $ws3
-bindsym $mod+Shift+4 move container to workspace $ws4
-bindsym $mod+Shift+5 move container to workspace $ws5
-bindsym $mod+Shift+6 move container to workspace $ws6
-bindsym $mod+Shift+7 move container to workspace $ws7
-bindsym $mod+Shift+8 move container to workspace $ws8
-bindsym $mod+Shift+9 move container to workspace $ws9
-
-mode  "Alternate Workspaces 1" {
-        bindsym $mod+0 workspace $ws10
-        bindsym $mod+1 workspace $ws11
-        bindsym $mod+2 workspace $ws12
-        bindsym $mod+3 workspace $ws13
-        bindsym $mod+4 workspace $ws14
-        bindsym $mod+5 workspace $ws15
-        bindsym $mod+6 workspace $ws16
-        bindsym $mod+7 workspace $ws17
-        bindsym $mod+8 workspace $ws18
-        bindsym $mod+9 workspace $ws19
-
-        bindsym $mod+Shift+0 move container to workspace $ws10
-        bindsym $mod+Shift+1 move container to workspace $ws11
-        bindsym $mod+Shift+2 move container to workspace $ws12
-        bindsym $mod+Shift+3 move container to workspace $ws13
-        bindsym $mod+Shift+4 move container to workspace $ws14
-        bindsym $mod+Shift+5 move container to workspace $ws15
-        bindsym $mod+Shift+6 move container to workspace $ws16
-        bindsym $mod+Shift+7 move container to workspace $ws17
-        bindsym $mod+Shift+8 move container to workspace $ws18
-        bindsym $mod+Shift+9 move container to workspace $ws19
-
-        bindsym Escape mode "default"
-        bindsym Return mode "default"
+##### Input #####
+# List devices with `swaymsg -t get_inputs`
+input type:keyboard {
+    xkb_layout us
+    xkb_numlock enabled
 }
-mode  "Alternate Workspaces 2" {
-        bindsym $mod+0 workspace $ws20
-        bindsym $mod+1 workspace $ws21
-        bindsym $mod+2 workspace $ws22
-        bindsym $mod+3 workspace $ws23
-        bindsym $mod+4 workspace $ws24
-        bindsym $mod+5 workspace $ws25
-        bindsym $mod+6 workspace $ws26
-        bindsym $mod+7 workspace $ws27
-        bindsym $mod+8 workspace $ws28
-        bindsym $mod+9 workspace $ws29
 
-        bindsym $mod+Shift+0 move container to workspace $ws20
-        bindsym $mod+Shift+1 move container to workspace $ws21
-        bindsym $mod+Shift+2 move container to workspace $ws22
-        bindsym $mod+Shift+3 move container to workspace $ws23
-        bindsym $mod+Shift+4 move container to workspace $ws24
-        bindsym $mod+Shift+5 move container to workspace $ws25
-        bindsym $mod+Shift+6 move container to workspace $ws26
-        bindsym $mod+Shift+7 move container to workspace $ws27
-        bindsym $mod+Shift+8 move container to workspace $ws28
-        bindsym $mod+Shift+9 move container to workspace $ws29
-
-        bindsym Escape mode "default"
-        bindsym Return mode "default"
+input type:touchpad {
+    # hyprland does this by default, sway does not
+    tap enabled
+    natural_scroll disabled
 }
-# Select workspace mode w/ alt+~ key etc
-bindsym $mod+grave mode "Alternate Workspaces 1"
-bindsym $mod+Shift+grave mode "Alternate Workspaces 2"
 
-# Gaps adjustment
-bindsym $mod+s gaps inner current plus 5
-bindsym $mod+Shift+s gaps inner current minus 5
-bindsym $mod+z gaps outer current plus 5
-bindsym $mod+Shift+z gaps outer current minus 5
-bindsym $mod+F11 gaps inner current set 0; gaps outer current set 0
+focus_follows_mouse yes
+# Move the mouse along when changing focus with the keyboard
+mouse_warping container
+# Stop at the screen edge rather than jumping to the opposite side
+focus_wrapping no
 
-# Reload the configuration file
-bindsym $mod+Shift+c reload
-# Restart i3 inplace (preserves your layout/session, can be used to upgrade i3)
-bindsym $mod+Shift+r restart
-# Exit i3 (logs you out of your X session)
-#bindsym $mod+Shift+e exec "i3-nagbar -t warning -m 'You pressed the exit shortcut. Do you really want to exit i3? This will end your X session.' -b 'Yes, exit i3' 'i3-msg exit'"
+# Start Xwayland right away and keep it running. By default it quits when no X11 program
+# is open, and the settings loaded from .Xresources are lost with it.
+xwayland force
 
-# resize window (you can also use the mouse for that)
-mode "resize" {
-        # These bindings trigger as soon as you enter the resize mode
 
-        bindsym h resize shrink width 10 px or 10 ppt
-        bindsym k resize grow height 10 px or 10 ppt
-        bindsym j resize shrink height 10 px or 10 ppt
-        bindsym l resize grow width 10 px or 10 ppt
-        bindsym Left resize shrink width 10 px or 10 ppt
-        bindsym Down resize grow height 10 px or 10 ppt
-        bindsym Up resize shrink height 10 px or 10 ppt
-        bindsym Right resize grow width 10 px or 10 ppt
+##### Gestures #####
+bindgesture swipe:3:left workspace next_on_output
+bindgesture swipe:3:right workspace prev_on_output
+# This needed super in hyprland, but sway gestures can not check for a modifier key.
+bindgesture swipe:3:up fullscreen toggle
 
-        # back to normal: Enter or Escape or $mod+r
-        bindsym Return mode "default"
-        bindsym Escape mode "default"
-        bindsym $mod+r mode "default"
-}
-bindsym $mod+r mode "resize"
 
-# Lock screen
-#bindsym $mod+shift+x exec i3lock
+##### Session / launchers #####
+# Holding a key repeats its binding in sway, unless it says --no-repeat.
 
-# Video control
-#bindsym $mod+Shift+q exec arandr
-
-# Brightness Controls
-bindsym --locked XF86MonBrightnessDown exec brightnessctl set 5%-
-bindsym --locked XF86MonBrightnessUp exec brightnessctl set 5%+
-
-# Audio control
-bindsym $mod+q exec pavucontrol
-# Audio keybindings
-bindsym --locked XF86AudioRaiseVolume exec --no-startup-id pactl set-sink-volume 0 +5%
-bindsym --locked XF86AudioLowerVolume exec --no-startup-id pactl set-sink-volume 0 -5%
-bindsym --locked XF86AudioMute exec --nostartup-id pactl set-sink-mute 0 toggle
-
-# Printer control
-bindsym $mod+p exec system-config-printer
-#network control
-bindsym $mod+Shift+p exec nm-connection-editor
-
-# Various program keybindings
-bindsym $mod+e exec $explorer
-#bindsym $mod+shift+e exec $term -e ranger
-#bindsym $mod+w exec $browser
-
-# Screenshot keybindings
-bindsym Print exec scrot
-bindsym Shift+Print exec scrot -u
-
+bindsym --no-repeat $mod+Ctrl+Shift+Escape exit
+bindsym --no-repeat $mod+Shift+r reload
+bindsym --no-repeat $mod+Shift+c reload
+bindsym --no-repeat $mod+F4 kill
 # Stop windows from closing from keybinding
-bindsym ctrl+q exec ~/scripts/nothing.sh
+bindsym --no-repeat Ctrl+q nop
+
+bindsym --no-repeat $mod+Return exec $term
+bindsym --no-repeat $mod+e exec $explorer
+bindsym --no-repeat $mod+q exec $mixer
+bindsym --no-repeat $mod+p exec $printer
+bindsym --no-repeat $mod+Shift+p exec $networking
 
 # Notifications with dunst
-bindsym $mod+mod1+grave exec dunstctl close-all
-bindsym $mod+mod1+space exec dunstctl history-pop
+bindsym --no-repeat $mod+$alt+grave exec dunstctl close-all
+bindsym --no-repeat $mod+$alt+space exec dunstctl history-pop
+
+# Screenshots of a region, the active window, or the active monitor
+bindsym --no-repeat $mod+Print exec $scripts/no_terminal/screenshot.sh region
+bindsym --no-repeat $mod+Shift+Print exec $scripts/no_terminal/screenshot.sh window
+bindsym --no-repeat $mod+Ctrl+Print exec $scripts/no_terminal/screenshot.sh output
+bindsym --no-repeat $mod+$alt+Print exec $scripts/no_terminal/screenshot.sh region --clipboard-only
+bindsym --no-repeat $mod+$alt+Shift+Print exec $scripts/no_terminal/screenshot.sh window --clipboard-only
+bindsym --no-repeat $mod+$alt+Ctrl+Print exec $scripts/no_terminal/screenshot.sh output --clipboard-only
+
+# Program launchers
+bindsym --no-repeat $mod+F1 exec $start_program_desktop
+bindsym --no-repeat $mod+F8 exec $start_program
+# Script launchers
+bindsym --no-repeat $mod+F2 exec $scripts/no_terminal/scriptstart_noterminal.sh
+bindsym --no-repeat $mod+F3 exec $scripts/no_terminal/scriptstart_interminal.sh
+# Theme picker
+bindsym --no-repeat $mod+F5 exec $scripts/themes/themepick.sh
+# Unicode selection launcher
+bindsym --no-repeat $mod+F6 exec $scripts/no_terminal/unicode_characters.sh
+# Password selection launcher
+bindsym --no-repeat $mod+F7 exec $scripts/no_terminal/passmenu.sh
+bindsym --no-repeat $mod+Shift+F7 exec $scripts/no_terminal/passmenu.sh --otp
+# Dictionary
+bindsym --no-repeat $mod+F9 exec $scripts/no_terminal/dictionary-english.sh
+# Godot
+bindsym --no-repeat $mod+F10 exec $scripts/no_terminal/godot_run.sh
+bindsym --no-repeat $mod+Shift+F10 exec $scripts/no_terminal/godot_stop.sh
 
 
-##### Workspace Assignments #####
-# To get the class for an application, run xprop and then focus on that application. xprop will print a bunch of info, take the string given for WM_CLASS(String) = ...
-assign [class="spotify"] $ws0
-assign [class="discord"] $ws9
-assign [class="steam"] $ws7
-assign [class="steamwebhelper"] $ws7
-assign [class="pavucontrol"] $ws11
+##### Window movement / organization #####
+# Change focus between tiling / floating windows
+bindsym --no-repeat $mod+space focus mode_toggle
+# Toggle tiling / floating
+bindsym --no-repeat $mod+Shift+space floating toggle
+bindsym --no-repeat $mod+f fullscreen toggle
+
+# Focus the parent / child container
+bindsym --no-repeat $mod+o focus parent
+bindsym --no-repeat $mod+i focus child
+
+# Split the focused window horizontally / vertically / into a new group of tabs
+bindsym --no-repeat $mod+n split horizontal
+bindsym --no-repeat $mod+m split vertical
+bindsym --no-repeat $mod+t split horizontal; layout tabbed
+
+# Change the group the focused window is in: flip the split direction / tab / untab
+bindsym --no-repeat $mod+y layout toggle split
+bindsym --no-repeat $mod+Shift+u layout tabbed
+bindsym --no-repeat $mod+u layout default
+
+# Gaps between windows. sway changes the gap at the screen edge along with this one.
+bindsym $mod+s gaps inner all plus 4
+bindsym $mod+Shift+s gaps inner all minus 4
+# Gaps at the screen edge
+bindsym $mod+z gaps outer all plus 2
+bindsym $mod+Shift+z gaps outer all minus 2
+# No gaps / default gaps. The first two commands are for workspaces that are not open yet.
+bindsym --no-repeat $mod+F11 gaps inner 0; gaps outer 0; gaps inner all set 0; gaps outer all set 0
+bindsym --no-repeat $mod+Shift+F11 gaps inner $gaps_in; gaps outer $gaps_out; gaps inner all set $gaps_in; gaps outer all set $gaps_out
+
+# Scroll through existing workspaces with $mod+scroll. button5 is down, button4 is up.
+bindsym --whole-window $mod+button5 workspace next
+bindsym --whole-window $mod+button4 workspace prev
+
+# Drag windows with $mod+left click, resize them with $mod+right click
+floating_modifier $mod normal
+
+# Change focus
+bindsym --no-repeat $mod+h focus left
+bindsym --no-repeat $mod+j focus down
+bindsym --no-repeat $mod+k focus up
+bindsym --no-repeat $mod+l focus right
+bindsym --no-repeat $mod+Left focus left
+bindsym --no-repeat $mod+Down focus down
+bindsym --no-repeat $mod+Up focus up
+bindsym --no-repeat $mod+Right focus right
+
+# Move focused window
+bindsym --no-repeat $mod+Shift+h move left
+bindsym --no-repeat $mod+Shift+j move down
+bindsym --no-repeat $mod+Shift+k move up
+bindsym --no-repeat $mod+Shift+l move right
+bindsym --no-repeat $mod+Shift+Left move left
+bindsym --no-repeat $mod+Shift+Down move down
+bindsym --no-repeat $mod+Shift+Up move up
+bindsym --no-repeat $mod+Shift+Right move right
+
+
+##### Workspaces 1-10 #####
+bindsym --no-repeat $mod+1 workspace number 1
+bindsym --no-repeat $mod+2 workspace number 2
+bindsym --no-repeat $mod+3 workspace number 3
+bindsym --no-repeat $mod+4 workspace number 4
+bindsym --no-repeat $mod+5 workspace number 5
+bindsym --no-repeat $mod+6 workspace number 6
+bindsym --no-repeat $mod+7 workspace number 7
+bindsym --no-repeat $mod+8 workspace number 8
+bindsym --no-repeat $mod+9 workspace number 9
+bindsym --no-repeat $mod+0 workspace number 10
+
+bindsym --no-repeat $mod+Shift+1 move container to workspace number 1
+bindsym --no-repeat $mod+Shift+2 move container to workspace number 2
+bindsym --no-repeat $mod+Shift+3 move container to workspace number 3
+bindsym --no-repeat $mod+Shift+4 move container to workspace number 4
+bindsym --no-repeat $mod+Shift+5 move container to workspace number 5
+bindsym --no-repeat $mod+Shift+6 move container to workspace number 6
+bindsym --no-repeat $mod+Shift+7 move container to workspace number 7
+bindsym --no-repeat $mod+Shift+8 move container to workspace number 8
+bindsym --no-repeat $mod+Shift+9 move container to workspace number 9
+bindsym --no-repeat $mod+Shift+0 move container to workspace number 10
+
+
+##### Workspaces 11-20 #####
+bindsym --no-repeat $mod+grave mode "workspaceSet2"
+mode "workspaceSet2" {
+    bindsym --no-repeat $mod+1 workspace number 11
+    bindsym --no-repeat $mod+2 workspace number 12
+    bindsym --no-repeat $mod+3 workspace number 13
+    bindsym --no-repeat $mod+4 workspace number 14
+    bindsym --no-repeat $mod+5 workspace number 15
+    bindsym --no-repeat $mod+6 workspace number 16
+    bindsym --no-repeat $mod+7 workspace number 17
+    bindsym --no-repeat $mod+8 workspace number 18
+    bindsym --no-repeat $mod+9 workspace number 19
+    bindsym --no-repeat $mod+0 workspace number 20
+
+    bindsym --no-repeat $mod+Shift+1 move container to workspace number 11
+    bindsym --no-repeat $mod+Shift+2 move container to workspace number 12
+    bindsym --no-repeat $mod+Shift+3 move container to workspace number 13
+    bindsym --no-repeat $mod+Shift+4 move container to workspace number 14
+    bindsym --no-repeat $mod+Shift+5 move container to workspace number 15
+    bindsym --no-repeat $mod+Shift+6 move container to workspace number 16
+    bindsym --no-repeat $mod+Shift+7 move container to workspace number 17
+    bindsym --no-repeat $mod+Shift+8 move container to workspace number 18
+    bindsym --no-repeat $mod+Shift+9 move container to workspace number 19
+    bindsym --no-repeat $mod+Shift+0 move container to workspace number 20
+
+    bindsym --no-repeat Escape mode "default"
+    bindsym --no-repeat Return mode "default"
+}
+
+
+##### Workspaces 21-30 #####
+bindsym --no-repeat $mod+Shift+grave mode "workspaceSet3"
+mode "workspaceSet3" {
+    bindsym --no-repeat $mod+1 workspace number 21
+    bindsym --no-repeat $mod+2 workspace number 22
+    bindsym --no-repeat $mod+3 workspace number 23
+    bindsym --no-repeat $mod+4 workspace number 24
+    bindsym --no-repeat $mod+5 workspace number 25
+    bindsym --no-repeat $mod+6 workspace number 26
+    bindsym --no-repeat $mod+7 workspace number 27
+    bindsym --no-repeat $mod+8 workspace number 28
+    bindsym --no-repeat $mod+9 workspace number 29
+    bindsym --no-repeat $mod+0 workspace number 30
+
+    bindsym --no-repeat $mod+Shift+1 move container to workspace number 21
+    bindsym --no-repeat $mod+Shift+2 move container to workspace number 22
+    bindsym --no-repeat $mod+Shift+3 move container to workspace number 23
+    bindsym --no-repeat $mod+Shift+4 move container to workspace number 24
+    bindsym --no-repeat $mod+Shift+5 move container to workspace number 25
+    bindsym --no-repeat $mod+Shift+6 move container to workspace number 26
+    bindsym --no-repeat $mod+Shift+7 move container to workspace number 27
+    bindsym --no-repeat $mod+Shift+8 move container to workspace number 28
+    bindsym --no-repeat $mod+Shift+9 move container to workspace number 29
+    bindsym --no-repeat $mod+Shift+0 move container to workspace number 30
+
+    bindsym --no-repeat Escape mode "default"
+    bindsym --no-repeat Return mode "default"
+}
+
+
+##### Resize mode #####
+bindsym --no-repeat $mod+r mode "resize"
+mode "resize" {
+    bindsym l resize grow width 40 px
+    bindsym h resize shrink width 40 px
+    bindsym k resize shrink height 40 px
+    bindsym j resize grow height 40 px
+
+    bindsym Right resize grow width 40 px
+    bindsym Left resize shrink width 40 px
+    bindsym Up resize shrink height 40 px
+    bindsym Down resize grow height 40 px
+
+    bindsym --no-repeat Escape mode "default"
+    bindsym --no-repeat Return mode "default"
+}
+
+
+##### Multimedia #####
+# --locked makes these work on the lock screen too
+bindsym --locked XF86AudioRaiseVolume exec wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+
+bindsym --locked XF86AudioLowerVolume exec wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-
+bindsym --locked XF86AudioMute exec wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle
+bindsym --locked XF86AudioMicMute exec wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle
+bindsym --locked XF86MonBrightnessUp exec brightnessctl -e4 -n2 set 5%+
+bindsym --locked XF86MonBrightnessDown exec brightnessctl -e4 -n2 set 5%-
+bindsym --locked --no-repeat XF86AudioNext exec playerctl next
+bindsym --locked --no-repeat XF86AudioPause exec playerctl play-pause
+bindsym --locked --no-repeat XF86AudioPlay exec playerctl play-pause
+bindsym --locked --no-repeat XF86AudioPrev exec playerctl previous
+
+
+##### Window rules #####
+# List open windows with `swaymsg -t get_tree`
+# X11 programs have a class, wayland programs have an app_id. Programs that can run as
+# either one need a rule for both.
+
+# Send programs to their workspace and go there with them
+for_window [class="^[Ss]potify$"] move container to workspace number 10, focus
+for_window [app_id="^[Ss]potify$"] move container to workspace number 10, focus
+for_window [class="^[Tt]idal$"] move container to workspace number 10, focus
+for_window [app_id="^[Tt]idal$"] move container to workspace number 10, focus
+for_window [class="^[Dd]iscord$"] move container to workspace number 9, focus
+for_window [app_id="^[Dd]iscord$"] move container to workspace number 9, focus
+for_window [app_id="^org.pulseaudio.pavucontrol$"] move container to workspace number 11, focus
+# Not for steam. Its popups would pull you out of a fullscreen game.
+for_window [class="^([Ss]team|steamwebhelper)$"] move container to workspace number 7
 
 # Fuck ea origin
-for_window [instance="origin.exe"] floating enable
-for_window [instance="OriginThinSetup.exe"] floating enable
-for_window [instance=".*[Oo]rigin.*"] floating enable
-
-# Set opacity to 0 for zoom screen sharing
-#exec_always --no-startup-id picom -o 0 ```
-#for_window [class="zoom"] floating enable
+for_window [title="^(origin|OriginThinSetup).exe$"] floating enable
+for_window [instance="[Oo]rigin"] floating enable
 
 
+##### Autostart #####
+exec waybar
+exec sleep 3 && $scripts/no_terminal/keyboard.sh
+exec sleep 3 && $scripts/no_terminal/sway_startup.sh
+exec sleep 20 && xrdb $HOME/.Xresources && sleep 5 && $scripts/themes/i3_theme_slideshow.sh
+exec sleep 10 && $scripts/themes/i3_theme_slideshow.sh
 
-#stops screen from immediately turning off
-#can check with xset q
-#see https://wiki.archlinux.org/index.php/Display_Power_Management_Signaling
-#exec xset s off -dpms
-
-##### Autostarts #####
-
-#exec --no-startup-id i3-msg workspace $ws11
-#exec pavucontrol
-#exec --no-startup-id i3-msg workspace $ws12
-#exec ~/scripts/in_terminal/email.sh
-#exec --no-startup-id i3-msg workspace $ws0
-#exec $music
-#exec --no-startup-id i3-msg workspace $ws1
-#exec $browser
-#exec --no-startup-id sleep 3
-#exec --no-startup-id i3-msg workspace $ws9
-#exec discord
-#exec --no-startup-id sleep 10
-#exec --no-startup-id i3-msg workspace $ws1
-
-#exec ~/scripts/no_terminal/i3_startup.sh
-
+# Arch's own additions. These tell dunst, screen sharing etc. which display to use.
+include /etc/sway/config.d/*

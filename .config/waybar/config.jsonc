@@ -5,11 +5,43 @@
     // "width": 1280, // Waybar width
     //"spacing": 4, // Gaps between modules (4px)
     // Choose the order of the modules
-    "modules-left": ["hyprland/workspaces", "hyprland/submap"],
-    "modules-center": ["hyprland/window"],
+    // Has the modules for both sway and hyprland. Waybar skips the ones for whichever is not running.
+    "modules-left": ["sway/workspaces", "sway/mode", "hyprland/workspaces", "hyprland/submap"],
+    "modules-center": ["sway/window", "hyprland/window"],
     //"modules-right": ["tray", "privacy", "mpd", "temperature", "cpu", "memory", "custom/vram", "disk","network", "pulseaudio", "backlight", "keyboard-state", "battery", "battery#bat2", "clock"],
     "modules-right": ["tray", "privacy", "mpd", "temperature", "cpu", "memory", "custom/vram", "disk","network", "pulseaudio", "backlight", "battery", "battery#bat2", "clock"],
      //Modules configuration
+     "sway/workspaces": {
+         "all-outputs": true,
+         "format": "{name}{icon}",
+         //"format": "{name}",
+         "format-icons": {
+             "urgent": "",
+             "focused": "",
+             //"default": ""
+             "default": ""
+         }
+     },
+    "sway/mode": {
+        "format": "{}",
+        "max-length": 64,
+        "tooltip": false
+    },
+    "sway/window": {
+        "format": "{app_id} - {title}",
+        // copy icons glyphs from here: https://fontawesome.com/
+        "rewrite": {
+            "org.qutebrowser.qutebrowser - (.*) - qutebrowser$": "   qutebrowser - $1",
+            "firefox - (.*)": "   Firefox - $1",
+            "Alacritty - (.*)": "     Alacritty - $1",
+            "Steam - (.*)": "     Steam - $1",
+            "(.*) - Steam": "     Steam",
+            "Discord - (.*) - Discord": "     Discord - $1",
+            "org.pulseaudio.pavucontrol - (.*)": "🔊 Pulse Audio - $1",
+            " - ": ""
+        },
+        "tooltip": false
+    },
      "hyprland/workspaces": {
          "all-outputs": true,
          "show-special": true,

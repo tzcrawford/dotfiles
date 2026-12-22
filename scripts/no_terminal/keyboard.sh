@@ -18,9 +18,12 @@ if env | grep "WAYLAND_DISPLAY" > /dev/null ; then
         xremap $XDG_CONFIG_HOME/xremap/xremap.cfg & disown
     else
         echo "Could not find xremap , trying to install..." >&2
-        #yay -S xremap-wlroots-bin # Install xremap for sway
         if which yay > /dev/null 2>&1 ; then
-            yay -S xremap-hypr-bin # Install xremap for hyprland
+            if [ -n "$SWAYSOCK" ] ; then
+                yay -S xremap-wlroots-bin # Install xremap for sway
+            else
+                yay -S xremap-hypr-bin # Install xremap for hyprland
+            fi
         else
             echo "Error during install." >&2
             exit 1
@@ -47,8 +50,6 @@ else
 fi
 
 
-# Make sure numlock is enabled.
-if [ "$XDG_CURRENT_DESKTOP" = "Hyprland" ] ; then
-    hyprctl keyword input:kb_options "numlock:on"
-fi
+# Numlock is enabled by the compositor, also for the keyboard that xremap creates.
+# See xkb_numlock in the sway config and numlock_by_default in the hyprland config.
 

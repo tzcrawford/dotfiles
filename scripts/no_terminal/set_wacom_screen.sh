@@ -29,6 +29,15 @@ if [ "$XDG_CURRENT_DESKTOP" = "Hyprland" ] ; then
     hyprctl -r -- eval "hl.device({ name = '$DEVICENAME', output = '$MONITORNAME', left_handed = $LEFTHAND })"
     printf 'Device ID: <%s>\nDevice Name: <%s>\nMonitor: <%s>\nLeft-handed: <%s>\n' "$DEVICEID" "$DEVICENAME" "$MONITORNAME" "$LEFTHAND"
 
+elif [ -n "$SWAYSOCK" ] ; then
+    #See man 5 sway-input
+    DEVICEID="$(swaymsg -t get_inputs -r | jq -r '.[] | select(.type == "tablet_tool") | .identifier' | ~/scripts/dmenu.sh -p "Select tablet:")"
+    MONITORNAME="$(swaymsg -t get_outputs -r | jq -r '.[] | .name' | ~/scripts/dmenu.sh -p "Select Screen")"
+    LEFTHAND="$(printf 'disabled\nenabled\n' | ~/scripts/dmenu.sh -p "Left handed?")"
+    swaymsg "input \"$DEVICEID\" map_to_output $MONITORNAME"
+    swaymsg "input \"$DEVICEID\" left_handed $LEFTHAND"
+    printf 'Device ID: <%s>\nMonitor: <%s>\nLeft-handed: <%s>\n' "$DEVICEID" "$MONITORNAME" "$LEFTHAND"
+
 else
 
 
