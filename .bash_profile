@@ -72,9 +72,11 @@ if [ $HOSTNAME = "dirac" ] || [ $HOSTNAME = "curie" ]; then
     if [ "$(tty)" = "/dev/tty1" ]; then
         # Remember to put background programs in the line before executing the window manager.
         numlockx &
-        #Hyprland
-        start-hyprland
+        exec sway
     elif [ "$(tty)" = "/dev/tty2" ]; then
+        numlockx &
+        start-hyprland
+    elif [ "$(tty)" = "/dev/tty3" ]; then
         echo -e "dbus-update-activation-environment --systemd DBUS_SESSION_BUS_ADDRESS DISPLAY XAUTHORITY\ndunst &\nnumlockx &\nexec /usr/bin/i3" > ~/.xinitrc
         startx
     else
@@ -83,8 +85,13 @@ if [ $HOSTNAME = "dirac" ] || [ $HOSTNAME = "curie" ]; then
 elif [ $HOSTNAME = "faraday" ]; then
     if [[ -z "$WAYLAND_DISPLAY" && -z "$DISPLAY" && "$(tty)" == "/dev/tty1" ]]; then
         numlockx &
-        exec /usr/lib/plasma-dbus-run-session-if-needed /usr/bin/plasma-bigscreen-wayland
+        #exec /usr/lib/plasma-dbus-run-session-if-needed /usr/bin/plasma-bigscreen-wayland
+        /usr/lib/plasma-dbus-run-session-if-needed /usr/bin/plasma-bigscreen-wayland 2>&1 | tee ~/bigscreen.log
     elif [ "$(tty)" = "/dev/tty2" ]; then
+        start_xbindkeys
+        numlockx &
+        exec sway
+    elif [ "$(tty)" = "/dev/tty3" ]; then
         start_xbindkeys
         numlockx &
         start-hyprland
